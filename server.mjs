@@ -201,14 +201,22 @@ const server = createServer(async (req, res) => {
 
   const ext = extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const cacheControl = reqPath.startsWith('/assets/')
-    ? 'public, max-age=31536000, immutable'
-    : 'no-cache';
+  const isHashedAsset = reqPath.startsWith('/assets/');
 
-  res.writeHead(200, {
-    'Content-Type': contentType,
-    'Cache-Control': cacheControl,
-  });
+  res.writeHead(
+    200,
+    isHashedAsset
+      ? {
+          'Content-Type': contentType,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+        }
+      : {
+          'Content-Type': contentType,
+          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+          Pragma: 'no-cache',
+          Expires: '0',
+        }
+  );
 
   createReadStream(filePath).pipe(res);
 });
