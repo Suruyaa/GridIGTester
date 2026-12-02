@@ -1,10 +1,12 @@
 import {
+  Eye,
   Grid3X3,
   Hash,
   Moon,
   Plus,
   PlusSquare,
   Scissors,
+  Share2,
   Sun,
   Trash2,
 } from 'lucide-react';
@@ -13,11 +15,13 @@ import type { AppSettings, GridRatio } from '../types/instagram';
 interface TopControlBarProps {
   settings: AppSettings;
   postCount: number;
+  readOnly?: boolean;
   onChangeGridRatio: (ratio: GridRatio) => void;
   onToggleUploadOrder: () => void;
   onToggleTheme: () => void;
   onOpenUpload: () => void;
   onOpenSplitter: () => void;
+  onOpenShare: () => void;
   onSimulateNewPost: () => void;
   onClearFeed: () => void;
 }
@@ -25,11 +29,13 @@ interface TopControlBarProps {
 export function TopControlBar({
   settings,
   postCount,
+  readOnly = false,
   onChangeGridRatio,
   onToggleUploadOrder,
   onToggleTheme,
   onOpenUpload,
   onOpenSplitter,
+  onOpenShare,
   onSimulateNewPost,
   onClearFeed,
 }: TopControlBarProps) {
@@ -103,34 +109,62 @@ export function TopControlBar({
           {/* Divider */}
           <div className="hidden h-5 w-px bg-[var(--ig-border)] sm:block" />
 
-          {/* Primary Actions */}
-          <button
-            type="button"
-            onClick={onOpenUpload}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ig-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ig-text)] transition-colors hover:bg-[var(--ig-subtle-hover)] cursor-pointer"
-          >
-            <PlusSquare className="h-3.5 w-3.5" />
-            <span>Upload Post</span>
-          </button>
+          {readOnly ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <Eye className="h-3.5 w-3.5" />
+                Mode Pratinjau
+              </span>
+              <a
+                href="/"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--ig-subtle)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ig-text)] transition-colors hover:bg-[var(--ig-subtle-hover)]"
+              >
+                Buat Feed Sendiri
+              </a>
+            </>
+          ) : (
+            <>
+              {/* Primary Actions */}
+              <button
+                type="button"
+                onClick={onOpenUpload}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ig-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ig-text)] transition-colors hover:bg-[var(--ig-subtle-hover)] cursor-pointer"
+              >
+                <PlusSquare className="h-3.5 w-3.5" />
+                <span>Upload Post</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={onOpenSplitter}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ig-blue)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--ig-blue-hover)] cursor-pointer"
-          >
-            <Scissors className="h-3.5 w-3.5" />
-            <span>Potong Puzzle / Carousel</span>
-          </button>
+              <button
+                type="button"
+                onClick={onOpenSplitter}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ig-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ig-text)] transition-colors hover:bg-[var(--ig-subtle-hover)] cursor-pointer"
+              >
+                <Scissors className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Potong Puzzle</span>
+                <span className="sm:hidden">Split</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={onSimulateNewPost}
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--ig-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--ig-text)] transition-colors hover:bg-[var(--ig-subtle)] cursor-pointer"
-            title="Tambahkan post dummy di paling atas untuk cek efek geser puzzle"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">Simulasi Geser</span>
-          </button>
+              <button
+                type="button"
+                onClick={onSimulateNewPost}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--ig-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--ig-text)] transition-colors hover:bg-[var(--ig-subtle)] cursor-pointer"
+                title="Tambahkan post dummy di paling atas untuk cek efek geser puzzle"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Simulasi Geser</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenShare}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--ig-blue)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--ig-blue-hover)] cursor-pointer"
+                title="Bagikan link pratinjau ke dosen atau viewer lain"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Bagikan</span>
+              </button>
+            </>
+          )}
 
           {/* Theme Toggle */}
           <button
@@ -148,7 +182,7 @@ export function TopControlBar({
           </button>
 
           {/* Clear Feed */}
-          {postCount > 0 && (
+          {!readOnly && postCount > 0 && (
             <button
               type="button"
               onClick={onClearFeed}

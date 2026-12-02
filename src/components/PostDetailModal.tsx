@@ -27,6 +27,7 @@ interface PostDetailModalProps {
   avatarUrl: string | null;
   hasPrevPost: boolean;
   hasNextPost: boolean;
+  readOnly?: boolean;
   getBlobUrl: (blob: Blob | null) => string | null;
   onClose: () => void;
   onPrevPost: () => void;
@@ -223,6 +224,7 @@ export function PostDetailModal({
   avatarUrl,
   hasPrevPost,
   hasNextPost,
+  readOnly = false,
   getBlobUrl,
   onClose,
   onPrevPost,
@@ -248,7 +250,10 @@ export function PostDetailModal({
   }, [post.id, post.caption]);
 
   const slideUrls = useMemo(
-    () => post.slides.map((s) => getBlobUrl(s.displayBlob ?? s.blob)),
+    () =>
+      post.slides.map(
+        (s) => s.remoteUrl || getBlobUrl(s.displayBlob ?? s.blob)
+      ),
     [post.slides, getBlobUrl]
   );
 
@@ -302,7 +307,14 @@ export function PostDetailModal({
     if (isCarousel) {
       await exportCarouselZip(post.slides, `carousel-${post.slides.length}-slides.zip`);
     } else if (currentSlide) {
-      triggerBlobDownload(currentSlide.blob, currentSlide.filename || 'instagram-post.png');
+      let blob = currentSlide.blob;
+      if (!blob && currentSlide.remoteUrl) {
+        const res = await fetch(currentSlide.remoteUrl);
+        blob = await res.blob();
+      }
+      if (blob) {
+        triggerBlobDownload(blob, currentSlide.filename || 'instagram-post.png');
+      }
     }
   };
 
@@ -483,14 +495,16 @@ export function PostDetailModal({
                       <span className="font-semibold uppercase tracking-wider text-[var(--ig-text-muted)]">
                         Slide ({safeSlideIndex + 1}/{post.slides.length})
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => addSlideInputRef.current?.click()}
-                        className="inline-flex items-center gap-0.5 font-semibold text-[var(--ig-blue)] hover:underline cursor-pointer"
-                      >
-                        <Plus className="h-3 w-3" />
-                        Tambah
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => addSlideInputRef.current?.click()}
+                          className="inline-flex items-center gap-0.5 font-semibold text-[var(--ig-blue)] hover:underline cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Tambah
+                        </button>
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {post.slides.map((s, idx) => (
@@ -506,7 +520,7 @@ export function PostDetailModal({
                           >
                             {idx + 1}
                           </button>
-                          {post.slides.length > 1 && (
+                          {!readOnly && post.slides.length > 1 && (
                             <button
                               type="button"
                               onClick={() => handleRemoveSlide(idx)}
@@ -523,17 +537,19 @@ export function PostDetailModal({
 
                   {/* Actions */}
                   <div className="space-y-1 border-t border-[var(--ig-border)] pt-2 text-xs font-medium">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setIsEditingCaption(true);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--ig-text)] hover:bg-[var(--ig-subtle)] cursor-pointer"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit Caption
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setIsEditingCaption(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--ig-text)] hover:bg-[var(--ig-subtle)] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit Caption
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={handleDownload}
@@ -542,17 +558,19 @@ export function PostDetailModal({
                       <Download className="h-3.5 w-3.5" />
                       {isCarousel ? 'Download Semua Slide (ZIP)' : 'Download Gambar'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onDeletePost();
-                        onClose();
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-red-500 hover:bg-red-500/10 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Hapus Postingan
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeletePost();
+                          onClose();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-red-500 hover:bg-red-500/10 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus Postingan
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -622,9 +640,9 @@ export function PostDetailModal({
                   </div>
                 ) : (
                   <div
-                    onClick={() => setIsEditingCaption(true)}
-                    className="cursor-text group"
-                    title="Klik untuk edit caption"
+                    onClick={() => !readOnly && setIsEditingCaption(true)}
+                    className={readOnly ? '' : 'cursor-text group'}
+                    title={readOnly ? undefined : 'Klik untuk edit caption'}
                   >
                     <span className="mr-1.5 inline-flex items-center gap-1 font-semibold text-[var(--ig-text)] align-baseline">
                       {profile.username}
@@ -635,7 +653,7 @@ export function PostDetailModal({
                     <span className="whitespace-pre-line text-[var(--ig-text)]">
                       {post.caption || (
                         <span className="text-[var(--ig-text-muted)] group-hover:underline">
-                          Klik di sini untuk tulis caption...
+                          {readOnly ? 'Tidak ada caption.' : 'Klik di sini untuk tulis caption...'}
                         </span>
                       )}
                     </span>

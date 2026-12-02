@@ -49,11 +49,19 @@ export async function exportCarouselZip(
 ): Promise<void> {
   const zip = new JSZip();
 
-  slides.forEach((slide, idx) => {
+  for (let idx = 0; idx < slides.length; idx++) {
+    const slide = slides[idx];
     const padded = String(idx + 1).padStart(2, '0');
     const name = 'slideIndex' in slide ? slide.filename : `slide-${padded}_${slide.filename}`;
-    zip.file(name, slide.blob);
-  });
+    let blob: Blob | null = slide.blob;
+    if (!blob && 'remoteUrl' in slide && slide.remoteUrl) {
+      const res = await fetch(slide.remoteUrl);
+      blob = await res.blob();
+    }
+    if (blob) {
+      zip.file(name, blob);
+    }
+  }
 
   const content = await zip.generateAsync({ type: 'blob' });
   triggerBlobDownload(content, zipName);

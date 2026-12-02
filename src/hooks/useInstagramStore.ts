@@ -164,7 +164,10 @@ export function useInstagramStore() {
     setPostsState([]);
   }, []);
 
-  const avatarUrl = useMemo(() => getBlobUrl(profile.avatarBlob), [profile.avatarBlob, getBlobUrl]);
+  const avatarUrl = useMemo(
+    () => profile.remoteAvatarUrl || getBlobUrl(profile.avatarBlob),
+    [profile.remoteAvatarUrl, profile.avatarBlob, getBlobUrl]
+  );
 
   return {
     profile,

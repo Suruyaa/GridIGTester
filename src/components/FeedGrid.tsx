@@ -27,6 +27,7 @@ interface FeedGridProps {
   posts: FeedPost[];
   gridRatio: GridRatio;
   showUploadOrder: boolean;
+  readOnly?: boolean;
   getBlobUrl: (blob: Blob | null) => string | null;
   onSelectPost: (postId: string) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
@@ -42,6 +43,7 @@ interface SortableTileProps {
   total: number;
   gridRatio: GridRatio;
   showUploadOrder: boolean;
+  readOnly: boolean;
   thumbUrl: string | null;
   onSelect: () => void;
   onDelete: () => void;
@@ -53,6 +55,7 @@ function SortableTile({
   total,
   gridRatio,
   showUploadOrder,
+  readOnly,
   thumbUrl,
   onSelect,
   onDelete,
@@ -64,7 +67,7 @@ function SortableTile({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: post.id });
+  } = useSortable({ id: post.id, disabled: readOnly });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -131,25 +134,28 @@ function SortableTile({
           </span>
         </div>
 
-        {/* Drag Hint */}
-        <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white/90">
-          <GripVertical className="h-3 w-3" />
-          <span className="hidden sm:inline">Drag geser</span>
-        </div>
+        {/* Drag Hint & Quick Delete (hidden in View-Only mode) */}
+        {!readOnly && (
+          <>
+            <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white/90">
+              <GripVertical className="h-3 w-3" />
+              <span className="hidden sm:inline">Drag geser</span>
+            </div>
 
-        {/* Quick Delete */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-          className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-red-600 cursor-pointer"
-          title="Hapus postingan ini"
-          aria-label="Hapus postingan"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-red-600 cursor-pointer"
+              title="Hapus postingan ini"
+              aria-label="Hapus postingan"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -159,6 +165,7 @@ export function FeedGrid({
   posts,
   gridRatio,
   showUploadOrder,
+  readOnly = false,
   getBlobUrl,
   onSelectPost,
   onReorder,
@@ -242,27 +249,36 @@ export function FeedGrid({
       >
         <SortableContext items={posts.map((p) => p.id)} strategy={rectSortingStrategy}>
           <div className="grid grid-cols-3 gap-[3px]">
-            {posts.map((post, index) => (
-              <SortableTile
-                key={post.id}
-                post={post}
-                index={index}
-                total={posts.length}
-                gridRatio={gridRatio}
-                showUploadOrder={showUploadOrder}
-                thumbUrl={getBlobUrl(post.slides[0]?.thumbBlob ?? post.slides[0]?.blob ?? null)}
-                onSelect={() => onSelectPost(post.id)}
-                onDelete={() => onDeletePost(post.id)}
-              />
-            ))}
+            {posts.map((post, index) => {
+              const firstSlide = post.slides[0];
+              const thumbUrl =
+                firstSlide?.remoteThumbUrl ||
+                firstSlide?.remoteUrl ||
+                getBlobUrl(firstSlide?.thumbBlob ?? firstSlide?.blob ?? null);
+              return (
+                <SortableTile
+                  key={post.id}
+                  post={post}
+                  index={index}
+                  total={posts.length}
+                  gridRatio={gridRatio}
+                  showUploadOrder={showUploadOrder}
+                  readOnly={readOnly}
+                  thumbUrl={thumbUrl}
+                  onSelect={() => onSelectPost(post.id)}
+                  onDelete={() => onDeletePost(post.id)}
+                />
+              );
+            })}
           </div>
         </SortableContext>
       </DndContext>
 
       {/* Subtle footer helper */}
       <p className="mt-6 px-4 text-center text-xs text-[var(--ig-text-muted)]">
-        Klik foto untuk melihat tampilan post ala Instagram Web • Drag &amp; drop foto untuk
-        mengatur ulang urutan grid • Tersimpan otomatis di browser
+        {readOnly
+          ? 'Klik foto untuk melihat tampilan post & swipe carousel ala Instagram Web'
+          : 'Klik foto untuk melihat tampilan post ala Instagram Web • Drag & drop foto untuk mengatur ulang urutan grid • Tersimpan otomatis di browser'}
       </p>
     </section>
   );

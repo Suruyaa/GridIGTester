@@ -5,6 +5,7 @@ interface ProfileHeaderProps {
   profile: ProfileData;
   avatarUrl: string | null;
   postCount: number;
+  readOnly?: boolean;
   onEditProfile: () => void;
 }
 
@@ -12,6 +13,7 @@ export function ProfileHeader({
   profile,
   avatarUrl,
   postCount,
+  readOnly = false,
   onEditProfile,
 }: ProfileHeaderProps) {
   const initials = (profile.displayName || profile.username || 'IG')
@@ -26,9 +28,12 @@ export function ProfileHeader({
         <div className="flex shrink-0 items-center justify-center sm:pl-6 md:pl-10">
           <button
             type="button"
-            onClick={onEditProfile}
-            className="group relative rounded-full p-[3px] ig-avatar-ring cursor-pointer focus:outline-none"
-            title="Klik untuk edit foto profil"
+            disabled={readOnly}
+            onClick={() => !readOnly && onEditProfile()}
+            className={`group relative rounded-full p-[3px] ig-avatar-ring focus:outline-none ${
+              readOnly ? 'cursor-default' : 'cursor-pointer'
+            }`}
+            title={readOnly ? profile.username : 'Klik untuk edit foto profil'}
           >
             <div className="rounded-full bg-[var(--ig-bg)] p-[3px]">
               <div className="relative h-20 w-20 overflow-hidden rounded-full bg-[var(--ig-subtle)] sm:h-36 sm:w-36">
@@ -43,9 +48,11 @@ export function ProfileHeader({
                     {initials}
                   </div>
                 )}
-                <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
-                  <Pencil className="h-5 w-5 text-white" />
-                </div>
+                {!readOnly && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Pencil className="h-5 w-5 text-white" />
+                  </div>
+                )}
               </div>
             </div>
           </button>
@@ -64,13 +71,15 @@ export function ProfileHeader({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={onEditProfile}
-              className="rounded-lg bg-[var(--ig-subtle)] px-4 py-1.5 text-sm font-semibold text-[var(--ig-text)] transition-colors hover:bg-[var(--ig-subtle-hover)] cursor-pointer"
-            >
-              Edit profil
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={onEditProfile}
+                className="rounded-lg bg-[var(--ig-subtle)] px-4 py-1.5 text-sm font-semibold text-[var(--ig-text)] transition-colors hover:bg-[var(--ig-subtle-hover)] cursor-pointer"
+              >
+                Edit profil
+              </button>
+            )}
           </div>
 
           {/* Stats */}
