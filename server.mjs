@@ -123,26 +123,148 @@ const server = createServer(async (req, res) => {
         ? requestedId
         : randomBytes(4).toString('hex');
 
+      const shareFile = join(sharesDir, `${shareId}.json`);
+      let existingRecord = null;
+      if (existsSync(shareFile)) {
+        try {
+          existingRecord = JSON.parse(readFileSync(shareFile, 'utf8'));
+        } catch {
+          existingRecord = null;
+        }
+      }
+
+      const ownerToken =
+        existingRecord?.ownerToken ||
+        sanitizeId(body?.ownerToken) ||
+        randomBytes(12).toString('hex');
+
+      // Preserve existing server comments per postId when owner updates their share
+      const existingCommentsByPost = new Map();
+      if (Array.isArray(existingRecord?.posts)) {
+        for (const p of existingRecord.posts) {
+          if (p?.id && Array.isArray(p.comments)) {
+            existingCommentsByPost.set(p.id, p.comments);
+          }
+        }
+      }
+
+      const incomingPosts = Array.isArray(body.posts) ? body.posts : [];
+      const mergedPosts = incomingPosts.map((p) => ({
+        ...p,
+        comments: existingCommentsByPost.get(p.id) ?? (Array.isArray(p.comments) ? p.comments : []),
+      }));
+
       const record = {
         id: shareId,
+        ownerToken,
         updatedAt: Date.now(),
         profile: body.profile,
         settings: body.settings,
-        posts: Array.isArray(body.posts) ? body.posts : [],
+        posts: mergedPosts,
       };
 
       const serialized = JSON.stringify(record);
-      writeFileSync(join(sharesDir, `${shareId}.json`), serialized, 'utf8');
+      writeFileSync(shareFile, serialized, 'utf8');
       writeFileSync(join(sharesDir, 'latest.json'), serialized, 'utf8');
 
-      sendJson(res, 200, { id: shareId, updatedAt: record.updatedAt });
+      sendJson(res, 200, {
+        id: shareId,
+        ownerToken,
+        updatedAt: record.updatedAt,
+      });
     } catch (err) {
       sendJson(res, 400, { error: err instanceof Error ? err.message : 'Gagal menyimpan share' });
     }
     return;
   }
 
-  // 3) Fetch shared feed -> GET /api/shares/:id
+  // 2b) Add a comment to a shared post -> POST /api/shares/:id/comments
+  const addCommentMatch = reqPath.match(/^\/api\/shares\/([a-zA-Z0-9_-]+)\/comments$/);
+  if (method === 'POST' && addCommentMatch) {
+    const shareId = sanitizeId(addCommentMatch[1]);
+    const shareFile = join(sharesDir, `${shareId}.json`);
+    if (!shareId || !existsSync(shareFile)) {
+      sendJson(res, 404, { error: 'Link pratinjau tidak ditemukan' });
+      return;
+    }
+    try {
+      const body = await readJsonBody(req, 64 * 1024);
+      const postId = typeof body?.postId === 'string' ? body.postId : '';
+      const author = String(body?.author || 'Viewer').trim().slice(0, 40) || 'Viewer';
+      const text = String(body?.text || '').trim().slice(0, 500);
+      if (!postId || !text) {
+        sendJson(res, 400, { error: 'Komentar tidak boleh kosong' });
+        return;
+      }
+
+      const record = JSON.parse(readFileSync(shareFile, 'utf8'));
+      const post = Array.isArray(record.posts)
+        ? record.posts.find((p) => p.id === postId)
+        : null;
+      if (!post) {
+        sendJson(res, 404, { error: 'Postingan tidak ditemukan' });
+        return;
+      }
+
+      const comment = {
+        id: `cmt_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`,
+        author,
+        text,
+        createdAt: Date.now(),
+      };
+      if (!Array.isArray(post.comments)) post.comments = [];
+      post.comments.push(comment);
+
+      writeFileSync(shareFile, JSON.stringify(record), 'utf8');
+      sendJson(res, 201, { comment });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : 'Gagal mengirim komentar' });
+    }
+    return;
+  }
+
+  // 2c) Delete a comment (owner only) -> DELETE /api/shares/:id/comments/:commentId
+  const delCommentMatch = reqPath.match(
+    /^\/api\/shares\/([a-zA-Z0-9_-]+)\/comments\/([a-zA-Z0-9_-]+)$/
+  );
+  if (method === 'DELETE' && delCommentMatch) {
+    const shareId = sanitizeId(delCommentMatch[1]);
+    const commentId = sanitizeId(delCommentMatch[2]);
+    const shareFile = join(sharesDir, `${shareId}.json`);
+    if (!shareId || !existsSync(shareFile)) {
+      sendJson(res, 404, { error: 'Link pratinjau tidak ditemukan' });
+      return;
+    }
+    try {
+      const record = JSON.parse(readFileSync(shareFile, 'utf8'));
+      const providedToken = String(req.headers['x-owner-token'] || '');
+      if (record.ownerToken && providedToken !== record.ownerToken) {
+        sendJson(res, 403, { error: 'Hanya pemilik feed yang bisa menghapus komentar' });
+        return;
+      }
+
+      let removed = false;
+      if (Array.isArray(record.posts)) {
+        for (const p of record.posts) {
+          if (Array.isArray(p.comments)) {
+            const before = p.comments.length;
+            p.comments = p.comments.filter((c) => c.id !== commentId);
+            if (p.comments.length < before) removed = true;
+          }
+        }
+      }
+
+      if (removed) {
+        writeFileSync(shareFile, JSON.stringify(record), 'utf8');
+      }
+      sendJson(res, 200, { deleted: removed });
+    } catch {
+      sendJson(res, 500, { error: 'Gagal menghapus komentar' });
+    }
+    return;
+  }
+
+  // 3) Fetch shared feed -> GET /api/shares/:id (strip ownerToken from public response)
   if (method === 'GET' && reqPath.startsWith('/api/shares/')) {
     const shareId = sanitizeId(reqPath.slice('/api/shares/'.length));
     if (!shareId) {
@@ -155,12 +277,9 @@ const server = createServer(async (req, res) => {
       return;
     }
     try {
-      const data = readFileSync(shareFile, 'utf8');
-      res.writeHead(200, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-cache',
-      });
-      res.end(data);
+      const record = JSON.parse(readFileSync(shareFile, 'utf8'));
+      const { ownerToken: _secret, ...publicRecord } = record;
+      sendJson(res, 200, publicRecord);
     } catch {
       sendJson(res, 500, { error: 'Gagal membaca data share' });
     }

@@ -26,11 +26,19 @@ export interface SlideItem {
   filename: string;
 }
 
+export interface PostComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: number;
+}
+
 export interface FeedPost {
   id: string;
   slides: SlideItem[];
   aspectRatio: PostAspectRatio;
   caption: string;
+  comments?: PostComment[];
   likesCount: number;
   isLiked: boolean;
   isSaved: boolean;

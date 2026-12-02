@@ -1,9 +1,35 @@
 import type {
   AppSettings,
   FeedPost,
+  PostComment,
   ProfileData,
   SlideItem,
 } from '../types/instagram';
+
+const OWNER_TOKENS_KEY = 'ig-gridlab-owner-tokens';
+
+export function getOwnerToken(shareId: string | null | undefined): string | null {
+  if (!shareId) return null;
+  try {
+    const raw = localStorage.getItem(OWNER_TOKENS_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, string>;
+    return map[shareId] || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveOwnerToken(shareId: string, token: string): void {
+  try {
+    const raw = localStorage.getItem(OWNER_TOKENS_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    map[shareId] = token;
+    localStorage.setItem(OWNER_TOKENS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage error
+  }
+}
 
 export interface SharedFeedPayload {
   id: string;
@@ -106,6 +132,7 @@ export async function publishSharedFeed(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       id: existingShareId || undefined,
+      ownerToken: getOwnerToken(existingShareId) || undefined,
       profile: {
         username: profile.username,
         displayName: profile.displayName,
@@ -126,7 +153,52 @@ export async function publishSharedFeed(
     throw new Error(err.error || 'Gagal membuat link share');
   }
 
-  return (await res.json()) as { id: string; updatedAt: number };
+  const data = (await res.json()) as {
+    id: string;
+    ownerToken?: string;
+    updatedAt: number;
+  };
+  if (data.ownerToken) {
+    saveOwnerToken(data.id, data.ownerToken);
+  }
+  return { id: data.id, updatedAt: data.updatedAt };
+}
+
+export async function addSharedComment(
+  shareId: string,
+  postId: string,
+  author: string,
+  text: string
+): Promise<PostComment> {
+  const res = await fetch(`/api/shares/${encodeURIComponent(shareId)}/comments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postId, author, text }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Gagal mengirim komentar');
+  }
+  const data = (await res.json()) as { comment: PostComment };
+  return data.comment;
+}
+
+export async function deleteSharedComment(
+  shareId: string,
+  commentId: string,
+  ownerToken: string
+): Promise<void> {
+  const res = await fetch(
+    `/api/shares/${encodeURIComponent(shareId)}/comments/${encodeURIComponent(commentId)}`,
+    {
+      method: 'DELETE',
+      headers: { 'x-owner-token': ownerToken },
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Gagal menghapus komentar');
+  }
 }
 
 export async function fetchSharedFeed(shareId: string): Promise<SharedFeedPayload> {

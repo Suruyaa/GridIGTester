@@ -8,7 +8,11 @@ import { ShareModal } from './components/ShareModal';
 import { TopControlBar } from './components/TopControlBar';
 import { UploadPostModal } from './components/UploadPostModal';
 import { useInstagramStore } from './hooks/useInstagramStore';
-import { fetchSharedFeed, type SharedFeedPayload } from './lib/shareApi';
+import {
+  fetchSharedFeed,
+  getOwnerToken,
+  type SharedFeedPayload,
+} from './lib/shareApi';
 import { DEFAULT_SETTINGS, type AppSettings, type FeedPost } from './types/instagram';
 
 const LAST_SHARE_KEY = 'ig-gridlab-last-share-id';
@@ -123,6 +127,32 @@ export default function App() {
       localStore.toggleSave(postId);
     }
   };
+
+  // In Editor Mode, sync latest viewer comments from server when user opens a shared post
+  useEffect(() => {
+    if (isViewerMode || !lastShareId || !selectedPostId) return;
+    let cancelled = false;
+    fetchSharedFeed(lastShareId)
+      .then((payload) => {
+        if (cancelled) return;
+        const remotePost = payload.posts.find((p) => p.id === selectedPostId);
+        if (remotePost && Array.isArray(remotePost.comments)) {
+          localStore.updatePost(selectedPostId, (prev) => ({
+            ...prev,
+            comments: remotePost.comments,
+          }));
+        }
+      })
+      .catch(() => {
+        // Ignore if share does not exist on server
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewerMode, lastShareId, selectedPostId]);
+
+  const activeShareId = isViewerMode ? shareParam : lastShareId;
+  const canDeleteComments = !isViewerMode || Boolean(getOwnerToken(shareParam));
 
   const selectedIndex = selectedPostId
     ? posts.findIndex((p) => p.id === selectedPostId)
@@ -241,6 +271,8 @@ export default function App() {
           hasPrevPost={selectedIndex > 0}
           hasNextPost={selectedIndex < posts.length - 1}
           readOnly={isViewerMode}
+          shareId={activeShareId}
+          canDeleteComments={canDeleteComments}
           getBlobUrl={localStore.getBlobUrl}
           onClose={() => setSelectedPostId(null)}
           onPrevPost={() => {

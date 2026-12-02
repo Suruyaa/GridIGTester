@@ -17,9 +17,20 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { fileToSlideItem } from '../lib/imageUtils';
+import { fileToSlideItem, generateId } from '../lib/imageUtils';
+import {
+  addSharedComment,
+  deleteSharedComment,
+  getOwnerToken,
+} from '../lib/shareApi';
 import { exportCarouselZip, triggerBlobDownload } from '../lib/zipExporter';
-import type { FeedPost, PostAspectRatio, ProfileData, SlideItem } from '../types/instagram';
+import type {
+  FeedPost,
+  PostAspectRatio,
+  PostComment,
+  ProfileData,
+  SlideItem,
+} from '../types/instagram';
 
 interface PostDetailModalProps {
   post: FeedPost;
@@ -28,6 +39,8 @@ interface PostDetailModalProps {
   hasPrevPost: boolean;
   hasNextPost: boolean;
   readOnly?: boolean;
+  shareId?: string | null;
+  canDeleteComments?: boolean;
   getBlobUrl: (blob: Blob | null) => string | null;
   onClose: () => void;
   onPrevPost: () => void;
@@ -214,6 +227,8 @@ export function PostDetailModal({
   hasPrevPost,
   hasNextPost,
   readOnly = false,
+  shareId = null,
+  canDeleteComments = !readOnly,
   getBlobUrl,
   onClose,
   onPrevPost,
@@ -228,7 +243,15 @@ export function PostDetailModal({
   const [captionDraft, setCaptionDraft] = useState(post.caption);
   const [menuOpen, setMenuOpen] = useState(false);
   const [commentInput, setCommentInput] = useState('');
-  const [mockComments, setMockComments] = useState<string[]>([]);
+  const [commentAuthor, setCommentAuthor] = useState(() => {
+    try {
+      return localStorage.getItem('ig-gridlab-comment-author') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [isSendingComment, setIsSendingComment] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
   const addSlideInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -323,12 +346,68 @@ export function PostDetailModal({
     setSlideIndex((prev) => Math.max(0, Math.min(prev, post.slides.length - 2)));
   };
 
-  const handlePostComment = (e: React.FormEvent) => {
+  const handlePostComment = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = commentInput.trim();
-    if (!trimmed) return;
-    setMockComments((prev) => [...prev, trimmed]);
-    setCommentInput('');
+    if (!trimmed || isSendingComment) return;
+
+    const author = readOnly
+      ? commentAuthor.trim() || 'Viewer'
+      : profile.username || 'Pemilik';
+
+    if (readOnly && commentAuthor.trim()) {
+      try {
+        localStorage.setItem('ig-gridlab-comment-author', commentAuthor.trim());
+      } catch {
+        // Ignore
+      }
+    }
+
+    setCommentError(null);
+    setIsSendingComment(true);
+    try {
+      let created: PostComment;
+      if (shareId) {
+        created = await addSharedComment(shareId, post.id, author, trimmed);
+      } else {
+        created = {
+          id: generateId('cmt'),
+          author,
+          text: trimmed,
+          createdAt: Date.now(),
+        };
+      }
+      onUpdatePost((p) => ({
+        ...p,
+        comments: [...(p.comments ?? []), created],
+      }));
+      setCommentInput('');
+    } catch (err) {
+      setCommentError(
+        err instanceof Error ? err.message : 'Gagal mengirim komentar'
+      );
+    } finally {
+      setIsSendingComment(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!canDeleteComments) return;
+    setCommentError(null);
+    try {
+      const token = getOwnerToken(shareId);
+      if (shareId && token) {
+        await deleteSharedComment(shareId, commentId, token);
+      }
+      onUpdatePost((p) => ({
+        ...p,
+        comments: (p.comments ?? []).filter((c) => c.id !== commentId),
+      }));
+    } catch (err) {
+      setCommentError(
+        err instanceof Error ? err.message : 'Gagal menghapus komentar'
+      );
+    }
   };
 
   const initials = (profile.displayName || profile.username || 'IG')
@@ -655,19 +734,41 @@ export function PostDetailModal({
               </div>
             </div>
 
-            {mockComments.map((comment, idx) => (
-              <div key={idx} className="flex items-start gap-3 text-sm">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ig-subtle)] text-[10px] font-bold text-[var(--ig-text)]">
-                  {initials}
+            {(post.comments ?? []).map((comment) => {
+              const cInitials = comment.author.trim().slice(0, 2).toUpperCase() || 'VW';
+              return (
+                <div key={comment.id} className="group flex items-start gap-3 text-sm">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ig-subtle)] text-[10px] font-bold text-[var(--ig-text)]">
+                    {cInitials}
+                  </div>
+                  <div className="min-w-0 flex-1 leading-snug">
+                    <span className="mr-1.5 font-semibold text-[var(--ig-text)]">
+                      {comment.author}
+                    </span>
+                    <span className="whitespace-pre-line break-words text-[var(--ig-text)]">
+                      {comment.text}
+                    </span>
+                    <div className="mt-1 text-[11px] text-[var(--ig-text-muted)]">
+                      {new Date(comment.createdAt).toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </div>
+                  </div>
+                  {canDeleteComments && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteComment(comment.id)}
+                      className="shrink-0 rounded p-1 text-[var(--ig-text-muted)] opacity-70 transition-colors hover:bg-red-500/10 hover:text-red-500 hover:opacity-100 cursor-pointer"
+                      title="Hapus komentar"
+                      aria-label="Hapus komentar"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
-                <div className="min-w-0 flex-1 leading-snug">
-                  <span className="mr-1.5 font-semibold text-[var(--ig-text)]">
-                    {profile.username}
-                  </span>
-                  <span className="text-[var(--ig-text)]">{comment}</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Action Bar + Likes + Date */}
@@ -717,24 +818,39 @@ export function PostDetailModal({
 
           {/* Add a comment bar */}
           <form
-            onSubmit={handlePostComment}
-            className="flex items-center gap-3 border-t border-[var(--ig-border)] px-4 py-3"
+            onSubmit={(e) => void handlePostComment(e)}
+            className="border-t border-[var(--ig-border)] px-4 py-2.5 space-y-2"
           >
-            <Smile className="h-6 w-6 shrink-0 text-[var(--ig-text-muted)]" />
-            <input
-              type="text"
-              value={commentInput}
-              onChange={(e) => setCommentInput(e.target.value)}
-              placeholder="Add a comment..."
-              className="flex-1 bg-transparent text-sm text-[var(--ig-text)] placeholder:text-[var(--ig-text-muted)] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={!commentInput.trim()}
-              className="text-sm font-semibold text-[var(--ig-blue)] transition-opacity disabled:opacity-35 cursor-pointer"
-            >
-              Post
-            </button>
+            {commentError && (
+              <p className="text-[11px] text-red-500">{commentError}</p>
+            )}
+            {readOnly && (
+              <input
+                type="text"
+                value={commentAuthor}
+                onChange={(e) => setCommentAuthor(e.target.value)}
+                placeholder="Nama kamu (opsional, misal: Dosen / Reviewer)"
+                maxLength={40}
+                className="w-full rounded-md border border-[var(--ig-border)] bg-[var(--ig-bg)] px-2.5 py-1 text-xs text-[var(--ig-text)] placeholder:text-[var(--ig-text-muted)] focus:border-[var(--ig-blue)] focus:outline-none"
+              />
+            )}
+            <div className="flex items-center gap-3">
+              <Smile className="h-6 w-6 shrink-0 text-[var(--ig-text-muted)]" />
+              <input
+                type="text"
+                value={commentInput}
+                onChange={(e) => setCommentInput(e.target.value)}
+                placeholder="Add a comment..."
+                className="flex-1 bg-transparent text-sm text-[var(--ig-text)] placeholder:text-[var(--ig-text-muted)] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!commentInput.trim() || isSendingComment}
+                className="text-sm font-semibold text-[var(--ig-blue)] transition-opacity disabled:opacity-35 cursor-pointer"
+              >
+                {isSendingComment ? '...' : 'Post'}
+              </button>
+            </div>
           </form>
         </div>
       </div>
