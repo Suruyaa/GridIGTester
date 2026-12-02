@@ -33,7 +33,7 @@ export function EditProfileModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="ig-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

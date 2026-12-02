@@ -38,7 +38,10 @@ export function UploadPostModal({ onAddPosts, onClose }: UploadPostModalProps) {
       const converted = await Promise.all(
         imageFiles.map(async (file) => {
           const item = await fileToSlideItem(file);
-          return { item, previewUrl: URL.createObjectURL(file) };
+          return {
+            item,
+            previewUrl: URL.createObjectURL(item.thumbBlob ?? file),
+          };
         })
       );
       if (slides.length === 0 && converted.length > 0) {
@@ -125,14 +128,14 @@ export function UploadPostModal({ onAddPosts, onClose }: UploadPostModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="ig-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="Upload Post atau Carousel"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--ig-border)] bg-[var(--ig-surface)] shadow-2xl"
+        className="ig-pop-in flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--ig-border)] bg-[var(--ig-surface)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

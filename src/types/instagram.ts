@@ -11,11 +11,16 @@ export interface ProfileData {
   followingCount: string;
   isVerified: boolean;
   avatarBlob: Blob | null;
+  remoteAvatarUrl?: string | null;
 }
 
 export interface SlideItem {
   id: string;
-  blob: Blob;
+  blob: Blob | null;
+  displayBlob?: Blob;
+  thumbBlob?: Blob;
+  remoteUrl?: string;
+  remoteThumbUrl?: string;
   width: number;
   height: number;
   filename: string;

@@ -34,7 +34,7 @@ export function TopControlBar({
   onClearFeed,
 }: TopControlBarProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--ig-border)] bg-[var(--ig-bg)]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-[var(--ig-border)] bg-[var(--ig-bg)]">
       <div className="mx-auto flex max-w-[975px] flex-wrap items-center justify-between gap-2 px-4 py-2.5">
         {/* Brand */}
         <div className="flex items-center gap-2.5">

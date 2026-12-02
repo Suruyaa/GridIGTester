@@ -302,7 +302,7 @@ export function AutoSplitModal({ onAddPosts, onClose }: AutoSplitModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-xs sm:p-5"
+      className="ig-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

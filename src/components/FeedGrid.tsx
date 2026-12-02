@@ -91,6 +91,8 @@ function SortableTile({
           src={thumbUrl}
           alt={post.caption || `Post ${index + 1}`}
           draggable={false}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.015]"
         />
       )}
@@ -248,7 +250,7 @@ export function FeedGrid({
                 total={posts.length}
                 gridRatio={gridRatio}
                 showUploadOrder={showUploadOrder}
-                thumbUrl={getBlobUrl(post.slides[0]?.blob ?? null)}
+                thumbUrl={getBlobUrl(post.slides[0]?.thumbBlob ?? post.slides[0]?.blob ?? null)}
                 onSelect={() => onSelectPost(post.id)}
                 onDelete={() => onDeletePost(post.id)}
               />

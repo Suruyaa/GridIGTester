@@ -248,7 +248,7 @@ export function PostDetailModal({
   }, [post.id, post.caption]);
 
   const slideUrls = useMemo(
-    () => post.slides.map((s) => getBlobUrl(s.blob)),
+    () => post.slides.map((s) => getBlobUrl(s.displayBlob ?? s.blob)),
     [post.slides, getBlobUrl]
   );
 

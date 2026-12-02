@@ -43,11 +43,36 @@ export function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
+export async function createThumbnailBlob(
+  img: HTMLImageElement,
+  maxSide = 480
+): Promise<Blob> {
+  const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'medium';
+  ctx.drawImage(img, 0, 0, w, h);
+  return canvasToBlob(canvas, 'image/jpeg', 0.84);
+}
+
 export async function fileToSlideItem(file: File): Promise<SlideItem> {
   const img = await loadImageFromBlob(file);
+  const thumbBlob = await createThumbnailBlob(img, 480);
+  const needsDisplayCopy =
+    Math.max(img.naturalWidth, img.naturalHeight) > 1440 || file.size > 600_000;
+  const displayBlob = needsDisplayCopy
+    ? await createThumbnailBlob(img, 1440)
+    : undefined;
   return {
     id: generateId('slide'),
     blob: file,
+    displayBlob,
+    thumbBlob,
     width: img.naturalWidth,
     height: img.naturalHeight,
     filename: file.name,
