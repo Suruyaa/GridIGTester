@@ -72,6 +72,42 @@
   animation: igPopIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Responsive PostDetailModal media stage: full-width on mobile, bounded aspect-fit on desktop */
+.ig-media-stage {
+  width: 100%;
+}
+
+.ig-media-viewport {
+  width: 100%;
+  aspect-ratio: var(--post-aspect, 0.75);
+  max-height: 62vh;
+}
+
+@media (min-width: 768px) {
+  .ig-media-stage {
+    width: min(
+      calc(min(84vh, 720px) * var(--post-aspect, 0.75)),
+      calc(92vw - 420px),
+      740px
+    );
+    height: 100%;
+  }
+
+  .ig-media-viewport {
+    max-height: min(
+      84vh,
+      720px,
+      calc(
+        min(
+          calc(min(84vh, 720px) * var(--post-aspect, 0.75)),
+          calc(92vw - 420px),
+          740px
+        ) / var(--post-aspect, 0.75)
+      )
+    );
+  }
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

@@ -121,25 +121,14 @@ const CarouselViewport = memo(function CarouselViewport({
     ? `translate3d(calc(-${safeSlideIndex * 100}% + ${dragOffsetPx}px), 0, 0)`
     : `translate3d(-${safeSlideIndex * 100}%, 0, 0)`;
 
-  // Bounded responsive box: respects aspectRatio AND never overflows or crushes the 400px sidebar
-  const stageWidthExpr = `min(calc(min(84vh, 720px) * ${aspectNum}), calc(92vw - 420px), 740px)`;
-  const stageHeightExpr = `min(84vh, 720px, calc(${stageWidthExpr} / ${aspectNum}))`;
-
   return (
     <div
-      className="relative flex shrink-0 items-center justify-center bg-black md:h-full"
-      style={{
-        width: `min(100%, ${stageWidthExpr})`,
-      }}
+      className="ig-media-stage relative flex shrink-0 items-center justify-center bg-black"
+      style={{ '--post-aspect': String(aspectNum) } as React.CSSProperties}
     >
       <div
         ref={viewportRef}
-        style={{
-          width: '100%',
-          aspectRatio: String(aspectNum),
-          maxHeight: stageHeightExpr,
-        }}
-        className={`relative overflow-hidden bg-black select-none touch-pan-y ${
+        className={`ig-media-viewport relative overflow-hidden bg-black select-none touch-pan-y ${
           isCarousel ? (isDraggingSlide ? 'cursor-grabbing' : 'cursor-grab') : ''
         }`}
         onPointerDown={handlePointerDown}
@@ -408,7 +397,7 @@ export function PostDetailModal({
 
       {/* Main Instagram Web Modal Container */}
       <div
-        className={`ig-pop-in flex max-h-[90vh] max-w-[94vw] flex-col overflow-hidden rounded-md bg-[var(--ig-surface)] shadow-2xl md:flex-row ${modalHeightClass}`}
+        className={`ig-pop-in flex max-h-[90vh] w-full max-w-[440px] flex-col overflow-y-auto rounded-xl bg-[var(--ig-surface)] shadow-2xl md:w-auto md:max-w-[94vw] md:flex-row md:overflow-hidden md:rounded-md ${modalHeightClass}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left Pane: Memoized & Windowed Media Viewport */}
